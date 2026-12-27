@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音楽制作プロンプトジェネレーター（BGM / 歌詞あり対応）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans p-4 md:p-6">
+    <div class="max-w-5xl mx-auto bg-white p-6 md:p-8 rounded-2xl shadow-lg">
+        <!-- ヘッダー -->
+        <header class="border-b border-slate-200 pb-5 mb-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold text-indigo-700">音楽制作プロンプトジェネレーター</h1>
+                    <p class="text-xs md:text-sm text-slate-500 mt-1">BGM（インスト）・歌詞あり両対応 ／ Suno・Treblo・Google Lyria 4 向け</p>
+                </div>
+                <!-- 音楽生成AI 公式リンク -->
+                <div class="flex flex-wrap gap-2 text-xs">
+                    <a href="https://suno.com/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition font-medium">
+                        Suno ↗
+                    </a>
+                    <a href="https://treblo.com/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition font-medium">
+                        Treblo ↗
+                    </a>
+                    <a href="https://www.flowmusic.app/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition font-medium">
+                        Flow Music (Lyria 4) ↗
+                    </a>
+                    <a href="https://aistudio.google.com/models/lyria" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition font-medium">
+                        AI Studio (Lyria 4) ↗
+                    </a>
+                </div>
+            </div>
+
+            <!-- ユーティリティバー（サンプル入力・クリア） -->
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span class="font-semibold text-slate-600">サンプル入力：</span>
+                    <button type="button" onclick="loadSample('bgm_cinema')" class="px-2.5 py-1 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded transition">
+                        BGM：映画予告編風
+                    </button>
+                    <button type="button" onclick="loadSample('bgm_cafe')" class="px-2.5 py-1 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded transition">
+                        BGM：作業用Lo-Fi
+                    </button>
+                    <button type="button" onclick="loadSample('vocal_rock')" class="px-2.5 py-1 bg-white hover:bg-pink-50 text-pink-700 border border-pink-200 rounded transition">
+                        歌詞あり：疾走感ロック
+                    </button>
+                    <button type="button" onclick="loadSample('vocal_fantasy')" class="px-2.5 py-1 bg-white hover:bg-pink-50 text-pink-700 border border-pink-200 rounded transition">
+                        歌詞あり：多言語ファンタジー
+                    </button>
+                </div>
+                <button type="button" onclick="clearAll()" class="text-xs px-3 py-1 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded transition font-medium">
+                    すべてクリア
+                </button>
+            </div>
+        </header>
+
+        <!-- モード切り替えタブ -->
+        <div class="flex border-b border-slate-200 mb-6" role="tablist">
+            <button type="button" id="tab-bgm" onclick="switchTab('bgm')" class="flex-1 py-3 px-4 text-center font-bold text-sm md:text-base border-b-2 border-indigo-600 text-indigo-700 bg-indigo-50/50 rounded-t-lg transition">
+                🎹 BGM専用（インストゥルメンタル）
+            </button>
+            <button type="button" id="tab-vocal" onclick="switchTab('vocal')" class="flex-1 py-3 px-4 text-center font-bold text-sm md:text-base border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50 rounded-t-lg transition">
+                🎤 歌詞あり（ボーカル曲）
+            </button>
+        </div>
+
+        <!-- 1. 共通AI設定（音楽生成AI ＆ LLM） -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 bg-slate-50 p-5 rounded-xl border border-slate-200">
+            <!-- 使用する音楽生成AI -->
+            <div>
+                <h2 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                    <span class="bg-indigo-600 text-white text-xs px-2 py-0.5 rounded">1</span> 使用する音楽生成AI
+                </h2>
+                <div class="space-y-2">
+                    <div class="flex items-start justify-between gap-2 p-2.5 bg-white rounded-lg border border-slate-200">
+                        <label class="flex items-start cursor-pointer flex-1">
+                            <input type="radio" name="music_ai" value="suno" class="mt-1 mr-2.5 text-indigo-600" checked>
+                            <div>
+                                <span class="text-sm font-semibold block">Suno</span>
+                                <span class="text-xs text-slate-500">英語スタイルタグ＋標準歌詞／インスト指定</span>
+                            </div>
+                        </label>
+                        <a href="https://suno.com/" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 hover:underline pt-0.5 whitespace-nowrap">開く ↗</a>
+                    </div>
+
+                    <div class="flex items-start justify-between gap-2 p-2.5 bg-white rounded-lg border border-slate-200">
+                        <label class="flex items-start cursor-pointer flex-1">
+                            <input type="radio" name="music_ai" value="treblo" class="mt-1 mr-2.5 text-indigo-600">
+                            <div>
+                                <span class="text-sm font-semibold block">Treblo</span>
+                                <span class="text-xs text-slate-500">英語タグ＋ひらがな発音調整用の歌詞を併記</span>
+                            </div>
+                        </label>
+                        <a href="https://treblo.com/" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 hover:underline pt-0.5 whitespace-nowrap">開く ↗</a>
+                    </div>
+
+                    <div class="flex items-start justify-between gap-2 p-2.5 bg-white rounded-lg border border-slate-200">
+                        <label class="flex items-start cursor-pointer flex-1">
+                            <input type="radio" name="music_ai" value="lyria4" class="mt-1 mr-2.5 text-indigo-600">
+                            <div>
+                                <span class="text-sm font-semibold block">Google Lyria 4</span>
+                                <span class="text-xs text-slate-500">設計図型ブリーフ＋Lyrics分離＋生成後の微調整案</span>
+                            </div>
+                        </label>
+                        <div class="flex flex-col items-end gap-0.5 text-xs pt-0.5 whitespace-nowrap">
+                            <a href="https://www.flowmusic.app/" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Flow Music ↗</a>
+                            <a href="https://aistudio.google.com/models/lyria" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">AI Studio ↗</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- プロンプトを貼り付けるLLM -->
+            <div>
+                <h2 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                    <span class="bg-indigo-600 text-white text-xs px-2 py-0.5 rounded">2</span> プロンプトを貼り付けるLLM
+                </h2>
+                <div class="bg-white p-4 rounded-lg border border-slate-200 space-y-3">
+                    <select id="targetLlm" class="w-full border-slate-300 rounded-md p-2.5 border text-sm font-medium focus:ring-indigo-500 focus:border-indigo-500">
+                        <option value="general" selected>汎用（指定なし・どのLLMでも安定）</option>
+                        <option value="gemini">Gemini（構成の設計図・音の質感描写を重視）</option>
+                        <option value="chatgpt">ChatGPT（ステップ構造化・タグの厳密さを重視）</option>
+                        <option value="claude">Claude（日本語の韻律・情景描写・感情表現を重視）</option>
+                        <option value="local">ローカルLLM（簡潔・明快な指示で出力崩れを防止）</option>
+                    </select>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        選択したLLMの特性に合わせて、指示の書き方や出力フォーマットの厳密さを自動調整します。迷った場合は「汎用」のままで問題ありません。
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. タブ別専用パネル -->
+        <!-- ===== BGM専用パネル ===== -->
+        <section id="panel-bgm" class="mb-8 space-y-6 border border-indigo-100 bg-indigo-50/20 p-5 rounded-xl">
+            <h2 class="text-lg font-bold text-indigo-800 border-l-4 border-indigo-600 pl-3">BGM専用の設定（インストゥルメンタル）</h2>
+
+            <!-- 目的・用途 -->
+            <div>
+                <label class="block text-sm font-semibold mb-2">目的・用途（複数選択可）</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm" id="bgmPurpose">
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="映像・映画のサントラ"> 映像・映画サントラ</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ゲームBGM（フィールド/バトル等）"> ゲームBGM</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="YouTube・解説動画のBGM"> YouTube・動画BGM</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="展示・プロジェクションマッピング"> 展示・空間演出</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="作業用・勉強用・リラックス"> 作業用・勉強用</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="店舗・カフェ・イベント会場"> 店舗・イベント</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="OP/ED・予告編・トレーラー"> OP/ED・予告編</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ジングル・アイキャッチ"> ジングル・SE寄り</label>
+                </div>
+                <input type="text" id="bgmPurposeFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm bg-white" placeholder="その他（自由記述）：例）企業PVの背景音楽、ポッドキャストのトーク裏など">
+            </div>
+
+            <!-- キーワード・情景イメージ -->
+            <div>
+                <label class="block text-sm font-semibold mb-1">キーワード・情景イメージ（自由記述）</label>
+                <textarea id="bgmKeywords" rows="2" class="w-full border-slate-300 rounded-md p-2.5 border text-sm bg-white" placeholder="例：雨上がりの深夜の東京、ネオンが濡れた路面に反射している、静かな決意、時計の針"></textarea>
+            </div>
+
+            <!-- 曲の展開・構成パターン -->
+            <div>
+                <label class="block text-sm font-semibold mb-2">曲の展開・構成パターン（複数選択可）</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm" id="bgmStructure">
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="フラットで安定した展開（ループ・作業用向け）"> フラット／ループ向け</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="起承転結があり後半に大きく盛り上がるクライマックス型"> 起承転結・クライマックスあり</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="静かな導入から徐々に楽器が増えていくビルドアップ型"> 静かな導入→徐々に盛り上がる</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="途中で静かなブレイク（落ちサビ的展開）を挟む"> 途中で静かなブレイクあり</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="短尺でインパクトがありキレよく終わる構成"> 短尺・キレよく終わる</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="フェードアウトで余韻を残して終わる"> フェードアウトで余韻</label>
+                </div>
+                <input type="text" id="bgmStructureFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm bg-white" placeholder="その他（自由記述）：例）30秒あたりで一気に転調してほしい、など">
+            </div>
+        </section>
+
+        <!-- ===== 歌詞ありパネル ===== -->
+        <section id="panel-vocal" class="hidden mb-8 space-y-6 border border-pink-100 bg-pink-50/20 p-5 rounded-xl">
+            <h2 class="text-lg font-bold text-pink-800 border-l-4 border-pink-500 pl-3">歌詞あり（ボーカル曲）の制作補助設定</h2>
+
+            <!-- キーワード・テーマ -->
+            <div>
+                <label class="block text-sm font-semibold mb-1">歌詞のテーマ・キーワード・入れたいフレーズ（自由記述）</label>
+                <textarea id="vocalKeywords" rows="3" class="w-full border-slate-300 rounded-md p-2.5 border text-sm bg-white" placeholder="例：新しい一歩、夜明けのホーム、忘れたくない言葉、サビに「何度でもやり直せる」というニュアンスを入れたい"></textarea>
+            </div>
+
+            <!-- 歌詞のテイスト -->
+            <div>
+                <label class="block text-sm font-semibold mb-2">歌詞のテイスト・世界観（複数選択可）</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm" id="vocalTaste">
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ストーリー仕立て・物語風"> ストーリー仕立て</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="エモーショナル・切ない"> エモい・切ない</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="前向き・応援・エネルギッシュ"> 前向き・応援</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="キャッチー・ユーモア・中毒性"> キャッチー・ユーモア</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="抽象的・詩的・文学的"> 抽象的・詩的</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ダーク・シリアス・葛藤"> ダーク・シリアス</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="日常的・等身大・共感"> 日常的・等身大</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ファンタジー・神話・壮大"> ファンタジー・神話</label>
+                </div>
+                <input type="text" id="vocalTasteFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm bg-white" placeholder="その他（自由記述）：例）一人称は「僕」、ラップパートを入れたい、など">
+            </div>
+
+            <!-- 多言語設定（メイン / サビ別） -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 bg-white p-4 rounded-lg border border-pink-200">
+                <div>
+                    <label class="block text-sm font-semibold mb-2 text-pink-900">メイン（Aメロ・Bメロ等）の言語（複数選択可）</label>
+                    <div class="grid grid-cols-2 gap-1.5 text-sm" id="langMain">
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="日本語" checked> 日本語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="英語"> 英語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="韓国語"> 韓国語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="フランス語"> フランス語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="スペイン語"> スペイン語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="イタリア語"> イタリア語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="ラテン語"> ラテン語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="造語・スキャット（響き重視）"> 造語・スキャット</label>
+                    </div>
+                    <input type="text" id="langMainFree" class="mt-2 w-full border-slate-300 rounded-md p-1.5 border text-xs" placeholder="その他言語（自由記述）：例）ドイツ語、関西弁など">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-2 text-pink-900">サビ（Chorus）の言語（複数選択可）</label>
+                    <div class="grid grid-cols-2 gap-1.5 text-sm" id="langChorus">
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="日本語" checked> 日本語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="英語"> 英語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="韓国語"> 韓国語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="フランス語"> フランス語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="スペイン語"> スペイン語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="イタリア語"> イタリア語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="ラテン語"> ラテン語</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="造語・スキャット（響き重視）"> 造語・スキャット</label>
+                    </div>
+                    <input type="text" id="langChorusFree" class="mt-2 w-full border-slate-300 rounded-md p-1.5 border text-xs" placeholder="その他言語（自由記述）：例）サビの最後だけ英語、など">
+                </div>
+            </div>
+
+            <!-- ボーカル指定 -->
+            <div>
+                <label class="block text-sm font-semibold mb-2">ボーカル・声質の希望（複数選択可）</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm" id="vocalType">
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="透明感のある女性ボーカル"> 女性（クリア）</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ハスキー・クールな女性ボーカル"> 女性（ハスキー）</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="爽やかで伸びのある男性ボーカル"> 男性（爽やか）</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="深みのある低音男性ボーカル"> 男性（低音）</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="男女ツインボーカル・デュエット"> 男女デュエット</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="壮大な合唱・クワイア"> 合唱・クワイア</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="合成音声・ボカロ風の電子ボーカル"> ボカロ・電子声</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ウィスパーボイス（ささやき声）"> ウィスパーボイス</label>
+                </div>
+                <input type="text" id="vocalTypeFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm bg-white" placeholder="その他（自由記述）：例）少年のような中性的な声、ラップ調、など">
+            </div>
+        </section>
+
+        <!-- 3. 共通の音楽スタイル・サウンド設定 -->
+        <section class="space-y-6">
+            <h2 class="text-lg font-bold text-slate-800 border-l-4 border-slate-700 pl-3">共通の音楽スタイル・サウンド設定（すべて複数選択＋自由記述可）</h2>
+
+            <!-- ジャンル・スタイル -->
+            <div>
+                <label class="block text-sm font-semibold mb-2">ジャンル・音楽スタイル</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 text-sm" id="commonGenre">
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="J-POP"> J-POP</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="シネマティック"> シネマティック</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="オーケストラ"> オーケストラ</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="アンビエント"> アンビエント</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="Lo-Fi Hip-Hop"> Lo-Fi</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="Rock"> Rock</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="アニソン"> アニソン</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="City Pop"> City Pop</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="EDM / エレクトロ"> EDM / エレクトロ</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ジャズ"> ジャズ</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="アコースティック"> アコースティック</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="和風 / 邦楽ミックス"> 和風</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="チップチューン / 8bit"> チップチューン</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="R&B / ソウル"> R&B / ソウル</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="K-POP"> K-POP</label>
+                </div>
+                <input type="text" id="commonGenreFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm" placeholder="その他（自由記述）：例）ポストロック、ボサノバ、ケルト音楽、シンセウェーブ、メタルなど">
+            </div>
+
+            <!-- 雰囲気・ムード -->
+            <div>
+                <label class="block text-sm font-semibold mb-2">雰囲気・ムード</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 text-sm" id="commonMood">
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="壮大・エピック"> 壮大・エピック</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="爽やか・明るい"> 爽やか・明るい</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="切ない・エモーショナル"> 切ない・エモい</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="疾走感・スリリング"> 疾走感・スリル</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ほのぼの・癒やし・温かみ"> ほのぼの・癒やし</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="サイバー・近未来"> サイバー・近未来</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="不穏・サスペンス・ダーク"> 不穏・ダーク</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ノスタルジック・懐かしい"> ノスタルジック</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="おしゃれ・都会的・クール"> おしゃれ・都会的</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="神秘的・幻想的"> 神秘的・幻想的</label>
+                </div>
+                <input type="text" id="commonMoodFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm" placeholder="その他（自由記述）：例）コミカル、退廃的、神聖な感じ、夏の夕暮れ感など">
+            </div>
+
+            <!-- 楽器編成・サウンド要素 -->
+            <div>
+                <label class="block text-sm font-semibold mb-2">楽器編成・サウンド要素</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 text-sm" id="commonInstruments">
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ピアノ"> ピアノ</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ストリングス（弦楽器）"> ストリングス</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="シンセサイザー"> シンセサイザー</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="エレキギター"> エレキギター</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="アコースティックギター"> アコギ</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ドラム・ベース（バンド編成）"> バンド編成</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ブラス・管楽器"> ブラス・管楽器</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="和楽器（尺八・箏・和太鼓）"> 和楽器</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="民族楽器・パーカッション"> 民族楽器</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="環境音（雨・波・街のノイズ）"> 環境音</label>
+                </div>
+                <input type="text" id="commonInstrumentsFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm" placeholder="その他（自由記述）：例）チェロ独奏、オルゴール、アナログレコードのノイズ、808ベースなど">
+            </div>
+
+            <!-- テンポ & 時間 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-semibold mb-2">テンポ・リズム感</label>
+                    <div class="grid grid-cols-2 gap-2 text-sm" id="commonTempo">
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="アップテンポ（125〜150 BPM目安）"> アップテンポ</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="ミドルテンポ（95〜120 BPM目安）"> ミドルテンポ</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="スローテンポ（65〜90 BPM目安）"> スローテンポ</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="途中でテンポ変化・変拍子あり"> テンポ変化・変拍子</label>
+                    </div>
+                    <input type="text" id="commonTempoFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm" placeholder="その他（自由記述）：例）128 BPM、ワルツ（3拍子）、シャッフルビートなど">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-2">曲の長さ（目安）</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm" id="commonDuration">
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="約30秒（ショート・ジングル）"> 約30秒</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="約1分（ショートサイズ）"> 約1分</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="約2分（標準サイズ）" checked> 約2分</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="約3分（フルサイズ）"> 約3分</label>
+                        <label class="flex items-center gap-1.5"><input type="checkbox" value="約4〜5分（ロング・Lyria 4対応）"> 約4〜5分</label>
+                    </div>
+                    <input type="text" id="commonDurationFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm" placeholder="その他（自由記述）：例）90秒ぴったり、15秒CM用など">
+                </div>
+            </div>
+
+            <!-- 著作権配慮：参考イメージ -->
+            <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl">
+                <label class="block text-sm font-bold text-amber-900 mb-1">
+                    参考にしたい作品・作曲家・アーティスト名（任意・著作権フィルター自動回避）
+                </label>
+                <p class="text-xs text-amber-800 mb-2">
+                    ※ここに入力した固有名詞はそのまま音楽AIに出力せず、LLMが「楽器編成・和声・テンポ・時代感・音色」などの純粋な音楽用語に自動で言い換えてプロンプト化します。
+                </p>
+                <input type="text" id="copyrightRef" class="w-full border-amber-300 rounded-md p-2.5 border text-sm bg-white" placeholder="例：〇〇の映画サントラ風、△△（作曲家）のような壮大なピアノ、□□（バンド）のようなギターロック">
+            </div>
+
+            <!-- 避けたい要素（ネガティブ指定） -->
+            <div>
+                <label class="block text-sm font-semibold mb-2">避けたい要素（ネガティブ指定）</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm" id="commonNegative">
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="激しいドラムや重低音"> 激しいドラム・重低音</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="ノイズや過度な歪み（ディストーション）"> ノイズ・歪み</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="暗すぎる・重苦しい雰囲気"> 暗すぎる雰囲気</label>
+                    <label class="flex items-center gap-1.5"><input type="checkbox" value="単調すぎる繰り返し"> 単調すぎる展開</label>
+                </div>
+                <input type="text" id="commonNegativeFree" class="mt-2 w-full border-slate-300 rounded-md p-2 border text-sm" placeholder="その他（自由記述）：例）金属音、急な大音量、EDMっぽいシンセなど（※BGMモード時はボーカル除外を自動付与）">
+            </div>
+        </section>
+
+        <!-- 生成ボタン -->
+        <div class="mt-10 text-center">
+            <button type="button" onclick="generatePrompt()" class="bg-indigo-600 text-white px-10 py-3.5 rounded-full font-bold text-base hover:bg-indigo-700 active:scale-95 transition shadow-md">
+                マスタープロンプトを生成する
+            </button>
+        </div>
+
+        <!-- 出力エリア -->
+        <section id="outputArea" class="mt-8 hidden">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+                <h2 class="text-xl font-bold text-slate-800">生成されたプロンプト（LLMへコピペ用）</h2>
+                <button type="button" id="copyBtn" onclick="copyToClipboard()" class="text-sm bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-semibold px-4 py-1.5 rounded-lg transition">
+                    クリップボードにコピー
+                </button>
+            </div>
+            <textarea id="resultPrompt" rows="22" class="w-full border-slate-300 rounded-xl p-4 border bg-slate-50 text-sm font-mono leading-relaxed" readonly></textarea>
+            <div class="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500">
+                <p>※このテキストをコピーして、選択したLLMに貼り付けて実行してください。</p>
+                <div id="directAiLink" class="flex flex-wrap gap-3"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        let currentMode = 'bgm'; // 'bgm' | 'vocal'
+
+        function switchTab(mode) {
+            currentMode = mode;
+            const tabBgm = document.getElementById('tab-bgm');
+            const tabVocal = document.getElementById('tab-vocal');
+            const panelBgm = document.getElementById('panel-bgm');
+            const panelVocal = document.getElementById('panel-vocal');
+
+            if (mode === 'bgm') {
+                tabBgm.className = 'flex-1 py-3 px-4 text-center font-bold text-sm md:text-base border-b-2 border-indigo-600 text-indigo-700 bg-indigo-50/50 rounded-t-lg transition';
+                tabVocal.className = 'flex-1 py-3 px-4 text-center font-bold text-sm md:text-base border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50 rounded-t-lg transition';
+                panelBgm.classList.remove('hidden');
+                panelVocal.classList.add('hidden');
+            } else {
+                tabVocal.className = 'flex-1 py-3 px-4 text-center font-bold text-sm md:text-base border-b-2 border-pink-600 text-pink-700 bg-pink-50/50 rounded-t-lg transition';
+                tabBgm.className = 'flex-1 py-3 px-4 text-center font-bold text-sm md:text-base border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50 rounded-t-lg transition';
+                panelVocal.classList.remove('hidden');
+                panelBgm.classList.add('hidden');
+            }
+        }
+
+        function getCheckedWithFree(containerId, freeInputId, defaultVal = '指定なし（お任せ）') {
+            const checkboxes = document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`);
+            const values = Array.from(checkboxes).map(cb => cb.value);
+            const freeText = document.getElementById(freeInputId)?.value.trim();
+            if (freeText) values.push(freeText);
+            return values.length > 0 ? values.join('、') : defaultVal;
+        }
+
+        function setCheckboxesByValues(containerId, targetValues) {
+            const checkboxes = document.querySelectorAll(`#${containerId} input[type="checkbox"]`);
+            checkboxes.forEach(cb => {
+                cb.checked = targetValues.includes(cb.value);
+            });
+        }
+
+        function resetAllInputs() {
+            document.querySelectorAll('input[type="text"], textarea').forEach(el => {
+                if (el.id !== 'resultPrompt') el.value = '';
+            });
+            document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+        }
+
+        function clearAll() {
+            if (!confirm('入力内容をすべてクリアしますか？')) return;
+            resetAllInputs();
+            setCheckboxesByValues('langMain', ['日本語']);
+            setCheckboxesByValues('langChorus', ['日本語']);
+            setCheckboxesByValues('commonDuration', ['約2分（標準サイズ）']);
+            document.getElementById('outputArea').classList.add('hidden');
+        }
+
+        function loadSample(type) {
+            resetAllInputs();
+            if (type === 'bgm_cinema') {
+                switchTab('bgm');
+                setCheckboxesByValues('bgmPurpose', ['映像・映画のサントラ', 'OP/ED・予告編・トレーラー']);
+                document.getElementById('bgmKeywords').value = '荒廃した近未来都市、朝日が差し込む瞬間、静かな決意から壮大な希望へ';
+                setCheckboxesByValues('bgmStructure', ['起承転結があり後半に大きく盛り上がるクライマックス型', '静かな導入から徐々に楽器が増えていくビルドアップ型']);
+                setCheckboxesByValues('commonGenre', ['シネマティック', 'オーケストラ']);
+                setCheckboxesByValues('commonMood', ['壮大・エピック', '切ない・エモーショナル']);
+                setCheckboxesByValues('commonInstruments', ['ピアノ', 'ストリングス（弦楽器）', 'ブラス・管楽器']);
+                setCheckboxesByValues('commonTempo', ['ミドルテンポ（95〜120 BPM目安）']);
+                setCheckboxesByValues('commonDuration', ['約2分（標準サイズ）']);
+                document.getElementById('copyrightRef').value = 'ハンス・ジマーのような重厚で緊張感のある映画サントラ風';
+            } else if (type === 'bgm_cafe') {
+                switchTab('bgm');
+                setCheckboxesByValues('bgmPurpose', ['作業用・勉強用・リラックス', '店舗・カフェ・イベント会場']);
+                document.getElementById('bgmKeywords').value = '雨の日の静かなカフェ、温かいコーヒー、集中できる落ち着いた空間';
+                setCheckboxesByValues('bgmStructure', ['フラットで安定した展開（ループ・作業用向け）']);
+                setCheckboxesByValues('commonGenre', ['Lo-Fi Hip-Hop', 'ジャズ']);
+                setCheckboxesByValues('commonMood', ['ほのぼの・癒やし・温かみ', 'おしゃれ・都会的・クール']);
+                setCheckboxesByValues('commonInstruments', ['ピアノ', '環境音（雨・波・街のノイズ）']);
+                setCheckboxesByValues('commonTempo', ['スローテンポ（65〜90 BPM目安）']);
+                setCheckboxesByValues('commonDuration', ['約3分（フルサイズ）']);
+                setCheckboxesByValues('commonNegative', ['激しいドラムや重低音']);
+            } else if (type === 'vocal_rock') {
+                switchTab('vocal');
+                document.getElementById('vocalKeywords').value = '夜明けの改札、迷いを振り切って走り出す、サビに「昨日の自分を超えていけ」というメッセージ';
+                setCheckboxesByValues('vocalTaste', ['前向き・応援・エネルギッシュ', 'エモーショナル・切ない']);
+                setCheckboxesByValues('langMain', ['日本語']);
+                setCheckboxesByValues('langChorus', ['日本語', '英語']);
+                setCheckboxesByValues('vocalType', ['爽やかで伸びのある男性ボーカル']);
+                setCheckboxesByValues('commonGenre', ['Rock', 'アニソン']);
+                setCheckboxesByValues('commonMood', ['疾走感・スリリング', '爽やか・明るい']);
+                setCheckboxesByValues('commonInstruments', ['エレキギター', 'ドラム・ベース（バンド編成）']);
+                setCheckboxesByValues('commonTempo', ['アップテンポ（125〜150 BPM目安）']);
+                setCheckboxesByValues('commonDuration', ['約2分（標準サイズ）']);
+            } else if (type === 'vocal_fantasy') {
+                switchTab('vocal');
+                document.getElementById('vocalKeywords').value = '星降る遺跡、失われた記憶を辿る旅、祈りと再生';
+                setCheckboxesByValues('vocalTaste', ['ファンタジー・神話・壮大', '抽象的・詩的・文学的']);
+                setCheckboxesByValues('langMain', ['日本語']);
+                setCheckboxesByValues('langChorus', ['ラテン語', '造語・スキャット（響き重視）']);
+                setCheckboxesByValues('vocalType', ['透明感のある女性ボーカル', '壮大な合唱・クワイア']);
+                setCheckboxesByValues('commonGenre', ['オーケストラ', 'シネマティック']);
+                setCheckboxesByValues('commonMood', ['神秘的・幻想的', '壮大・エピック']);
+                setCheckboxesByValues('commonInstruments', ['ストリングス（弦楽器）', 'ピアノ', '民族楽器・パーカッション']);
+                setCheckboxesByValues('commonTempo', ['ミドルテンポ（95〜120 BPM目安）']);
+                setCheckboxesByValues('commonDuration', ['約3分（フルサイズ）']);
+            }
+        }
+
+        function generatePrompt() {
+            const musicAi = document.querySelector('input[name="music_ai"]:checked').value;
+            const targetLlm = document.getElementById('targetLlm').value;
+
+            const genre = getCheckedWithFree('commonGenre', 'commonGenreFree', 'お任せ');
+            const mood = getCheckedWithFree('commonMood', 'commonMoodFree', 'お任せ');
+            const instruments = getCheckedWithFree('commonInstruments', 'commonInstrumentsFree', 'お任せ');
+            const tempo = getCheckedWithFree('commonTempo', 'commonTempoFree', 'お任せ');
+            const duration = getCheckedWithFree('commonDuration', 'commonDurationFree', '約2分');
+            const copyrightRef = document.getElementById('copyrightRef').value.trim();
+            let negative = getCheckedWithFree('commonNegative', 'commonNegativeFree', '');
+
+            if (currentMode === 'bgm') {
+                negative = negative
+                    ? `ボーカル・歌声・ハミング・セリフ（完全インストゥルメンタル）、${negative}`
+                    : 'ボーカル・歌声・ハミング・セリフ（完全インストゥルメンタル）';
+            } else if (!negative) {
+                negative = '特になし';
+            }
+
+            // LLM別の最適化指示
+            const llmGuidanceMap = {
+                general: '',
+                gemini: '【LLM向けディレクション】構成の設計図と音の質感（残響・定位・音色のニュアンス）を丁寧に言語化してください。\n',
+                chatgpt: '【LLM向けディレクション】各セクションを見出しで明確に区切り、そのままコピペできる厳密なフォーマットで出力してください。\n',
+                claude: '【LLM向けディレクション】言葉の響き・韻律・情景描写の美しさを重視し、音楽的な余白と感情のグラデーションを活かしてください。\n',
+                local: '【LLM向けディレクション】冗長な前置きや解説は省き、指定された見出しとコピペ用ブロックのみを簡潔・明快に出力してください。\n'
+            };
+
+            // 著作権配慮ルール
+            const copyrightInstruction = `【著作権・フィルター回避ルール（厳守）】
+・出力するすべての音楽プロンプト／スタイルタグ／歌詞の中に、実在のアーティスト名、作曲家名、バンド名、映画・アニメ・ゲームの固有名詞を一切含めないこと。
+${copyrightRef ? `・参考イメージとして挙げられた「${copyrightRef}」は、その固有名詞を使わず、音楽的特徴（楽器編成、和声進行、テンポ感、時代感、ミキシングの質感など）に分解して純粋な音楽用語に言い換えること。\n・出力の最後に「※著作権配慮の言い換えメモ」として、どの要素をどう音楽用語に翻訳したか簡潔に記載すること。` : '・万が一キーワード内に固有名詞が含まれる場合も、同様に純粋な音楽用語へ言い換えること。'}`;
+
+            // モード別の条件ブロック
+            let modeSpecs = '';
+            let isMultilingual = false;
+            if (currentMode === 'bgm') {
+                const purpose = getCheckedWithFree('bgmPurpose', 'bgmPurposeFree', '汎用BGM');
+                const keywords = document.getElementById('bgmKeywords').value.trim() || '特になし';
+                const structure = getCheckedWithFree('bgmStructure', 'bgmStructureFree', 'お任せ');
+                modeSpecs = `【モード】BGM専用（完全インストゥルメンタル・歌詞なし）
+・目的/用途: ${purpose}
+・キーワード/情景イメージ: ${keywords}
+・曲の展開/構成: ${structure}`;
+            } else {
+                const keywords = document.getElementById('vocalKeywords').value.trim() || '特になし（ジャンルと雰囲気から創作）';
+                const taste = getCheckedWithFree('vocalTaste', 'vocalTasteFree', 'お任せ');
+                const langMain = getCheckedWithFree('langMain', 'langMainFree', '日本語');
+                const langChorus = getCheckedWithFree('langChorus', 'langChorusFree', '日本語');
+                const vocalType = getCheckedWithFree('vocalType', 'vocalTypeFree', '楽曲に最も合うボーカルをお任せ');
+                isMultilingual = (langMain !== '日本語' || langChorus !== '日本語');
+                modeSpecs = `【モード】歌詞あり（ボーカル曲）
+・テーマ/キーワード/入れたいフレーズ: ${keywords}
+・歌詞のテイスト/世界観: ${taste}
+・メイン（Aメロ・Bメロ等）の言語: ${langMain}
+・サビ（Chorus）の言語: ${langChorus}
+・ボーカル/声質の希望: ${vocalType}`;
+            }
+
+            // 音楽生成AI別の出力セクション指示
+            let aiName = '';
+            let outputSections = '';
+            let directLinksHtml = '';
+
+            if (musicAi === 'suno') {
+                aiName = 'Suno';
+                directLinksHtml = `<a href="https://suno.com/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-semibold hover:underline">Suno を開いて作曲する ↗</a>`;
+                if (currentMode === 'bgm') {
+                    outputSections = `### 1. Suno用スタイルプロンプト (Style of Music)
+「Instrumental」のトグルをONにする前提で、カンマ区切りの英語タグ（10〜15個程度）をコードブロックで出力してください（ジャンル、ムード、楽器、テンポ、構成の特徴を含む）。
+
+### 2. 構成メモ（カスタムモード用・任意）
+Sunoの歌詞欄に構造指示だけを入れたい場合に使える、英語のメタタグ構成例（例：[Intro], [Build-up], [Main Theme], [Bridge], [Outro] など）を提案してください。`;
+                } else {
+                    outputSections = `### 1. Suno用スタイルプロンプト (Style of Music)
+カンマ区切りの英語タグ（10〜15個程度）をコードブロックで出力してください（ジャンル、ムード、楽器、テンポ、ボーカル声質を含む）。
+
+### 2. 歌詞（Suno貼り付け用）
+指定の長さ（${duration}）と、メイン・サビそれぞれの言語指定に沿って作詞してください。
+・[Intro], [Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Bridge], [Outro] などの英語セクションタグを適切に配置すること。
+${isMultilingual ? '・日本語以外の言語パートには、別セクションで「日本語訳」を併記すること。' : ''}`;
+                }
+            } else if (musicAi === 'treblo') {
+                aiName = 'Treblo';
+                directLinksHtml = `<a href="https://treblo.com/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-semibold hover:underline">Treblo を開いて作曲する ↗</a>`;
+                if (currentMode === 'bgm') {
+                    outputSections = `### 1. Treblo用スタイルタグ (Style Tags)
+完全インストゥルメンタル（no vocals, instrumental）であることを明記した、カンマ区切りの英語タグ（10〜15個程度）をコードブロックで出力してください。
+
+### 2. 情景・アレンジ解説
+生成時の調整に役立つよう、このBGMの聴きどころとアレンジの意図を簡潔にまとめてください。`;
+                } else {
+                    outputSections = `### 1. Treblo用スタイルタグ (Style Tags)
+カンマ区切りの英語タグ（10〜15個程度）をコードブロックで出力してください。
+
+### 2. 歌詞（読み物用・字幕確認用）
+指定の長さ（${duration}）と、メイン・サビそれぞれの言語指定に沿って作詞してください。通常の表記で美しく読めるようにしてください。
+${isMultilingual ? '※日本語以外の言語パートには日本語訳も併記してください。' : ''}
+
+### 3. 歌詞（Treblo貼り付け用・発音調整版）
+Trebloは漢字の読み間違いや多言語混在時の発音崩れが起きやすいため、「2. 歌詞」を以下のルールで変換してください。
+・難しい漢字や特殊な読み方は「ひらがな」または「カタカナ」に開く。
+・日本語パートに混ざる英単語などは自然な発音になるようカタカナ表記にする。
+・リズムを取りやすいよう、言葉の区切りに適切なスペースを入れる。
+・[Intro], [Verse 1], [Pre-Chorus], [Chorus], [Bridge], [Outro] などのセクションタグを必ず英語で記載する。`;
+                }
+            } else {
+                aiName = 'Google Lyria 4（Google Flow Music / Google AI Studio）';
+                directLinksHtml = `
+                    <a href="https://www.flowmusic.app/" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-semibold hover:underline">Google Flow Music を開く ↗</a>
+                    <a href="https://aistudio.google.com/models/lyria" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-semibold hover:underline">Google AI Studio (Lyria 4) を開く ↗</a>
+                `;
+                if (currentMode === 'bgm') {
+                    outputSections = `### 1. Google Lyria 4 貼り付け用マスタープロンプト（そのままコピペ可能）
+Lyria 4は音を生成する前に曲の設計図を作るモデルです。単語の羅列ではなく、以下の要素を自然な文章でまとめた**セッションブリーフ（60〜150語程度）**を1つのコードブロックで出力してください。
+1) ジャンル・雰囲気・用途・長さ（${duration}）
+2) 「完全インストゥルメンタル（ボーカルなし）」であることの明記
+3) テンポ（BPM目安）とリズム感
+4) 楽器編成と音色の質感（3〜5種類）
+5) セクションごとのダイナミクス展開（導入→展開→クライマックス→終わらせ方）
+
+### 2. 生成後の微調整プロンプト例（3パターン）
+Lyria 4の対話編集機能を活かし、試聴後に特定パートや展開を調整するための追加指示案を3つ提案してください。`;
+                } else {
+                    outputSections = `### 1. Google Lyria 4 貼り付け用マスタープロンプト（そのままコピペ可能）
+Lyria 4向けに「音楽ディレクション（セッションブリーフ）」と「\`Lyrics:\` ブロック」を明確に分けた**1つのコードブロック**を出力してください。
+・冒頭に音楽ディレクション（ジャンル、長さ、BPM、楽器編成、ボーカル声質、メインとサビの言語切り替え、セクションごとの展開）を60〜150語程度で記述。
+・その下に \`Lyrics:\` と明記し、[Intro], [Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Bridge], [Outro] のタグ付きで歌詞を記述。
+・演奏指示が誤って歌われないよう、歌詞ブロック内には演奏指示を混ぜないこと（コーラスや合いの手のみ丸括弧 \`( )\` を使用可）。
+
+### 2. 歌詞（読み物用・確認用）
+上記プロンプト内の歌詞を抜き出して表示してください。${isMultilingual ? '日本語以外の言語パートには日本語訳も併記してください。' : ''}
+
+### 3. 生成後の微調整プロンプト例（3パターン）
+試聴後に特定パートの楽器や盛り上がりを変えるための追加指示案を3つ提案してください。`;
+                }
+            }
+
+            const finalPrompt = `あなたはプロの作曲家・音楽プロデューサー兼作詞家です。
+以下の条件をもとに、音楽生成AI「${aiName}」で理想の楽曲を生成するためのプロンプトを作成してください。
+
+${llmGuidanceMap[targetLlm]}${copyrightInstruction}
+
+---
+${modeSpecs}
+
+【共通の音楽設定】
+・ジャンル/スタイル: ${genre}
+・雰囲気/ムード: ${mood}
+・楽器編成/サウンド要素: ${instruments}
+・テンポ/リズム: ${tempo}
+・曲の長さ目安: ${duration}
+・避けたい要素（ネガティブ）: ${negative}
+${copyrightRef ? `・参考イメージ（そのまま出力せず音楽用語へ変換すること）: ${copyrightRef}` : ''}
+---
+
+以下のセクションをMarkdown形式で出力してください。
+
+${outputSections}`;
+
+            document.getElementById('resultPrompt').value = finalPrompt;
+            document.getElementById('directAiLink').innerHTML = directLinksHtml;
+            document.getElementById('outputArea').classList.remove('hidden');
+            document.getElementById('outputArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        async function copyToClipboard() {
+            const resultText = document.getElementById('resultPrompt');
+            const copyBtn = document.getElementById('copyBtn');
+            try {
+                await navigator.clipboard.writeText(resultText.value);
+            } catch (err) {
+                resultText.select();
+                document.execCommand('copy');
+            }
+            const originalText = copyBtn.textContent;
+            copyBtn.textContent = 'コピーしました！';
+            copyBtn.classList.remove('bg-indigo-100', 'text-indigo-800');
+            copyBtn.classList.add('bg-emerald-100', 'text-emerald-800');
+            setTimeout(() => {
+                copyBtn.textContent = originalText;
+                copyBtn.classList.remove('bg-emerald-100', 'text-emerald-800');
+                copyBtn.classList.add('bg-indigo-100', 'text-indigo-800');
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
